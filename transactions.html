@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+
+{% block title %}Transactions - Personal Expense Manager{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid">
+
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Transactions</h2>
+            <p class="text-muted">Manage your income and expenses.</p>
+        </div>
+
+        <a href="{{ url_for('transaction_add') }}"
+           class="btn btn-success">
+            <i class="bi bi-plus-lg"></i>
+            Add Transaction
+        </a>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show">
+                {{ message }}
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+    <!-- Summary Cards -->
+    {% set total_income = namespace(value=0) %}
+    {% set total_expenses = namespace(value=0) %}
+
+    {% for item in transactions %}
+        {% if item.type == 'income' %}
+            {% set total_income.value = total_income.value + item.amount %}
+        {% else %}
+            {% set total_expenses.value = total_expenses.value + item.amount %}
+        {% endif %}
+    {% endfor %}
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-3">
+                <p class="text-muted mb-1">Total Income</p>
+                <h3 class="text-success fw-bold">
+                    ${{ "%.2f"|format(total_income.value) }}
+                </h3>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-3">
+                <p class="text-muted mb-1">Total Expenses</p>
+                <h3 class="text-danger fw-bold">
+                    ${{ "%.2f"|format(total_expenses.value) }}
+                </h3>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-3">
+                <p class="text-muted mb-1">Total Transactions</p>
+                <h3 class="fw-bold">{{ transactions|length }}</h3>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+
+            <form method="GET" action="{{ url_for('transactions') }}">
+
+                <div class="row g-3">
+
+                    <div class="col-lg-4">
+                        <label class="form-label">Search</label>
+                        <input type="text"
+                               name="search"
+                               class="form-control"
+                               placeholder="Search description..."
+                               value="{{ filters.search }}">
+                    </div>
+
+                    <div class="col-lg-2">
+                        <label class="form-label">Type</label>
+                        <select name="type" class="form-select">
+                            <option value="">All Types</option>
+                            <option value="income"
+                                {% if filters.type == 'income' %}selected{% endif %}>
+                                Income
+                            </option>
+                            <option value="expense"
+                                {% if filters.type == 'expense' %}selected{% endif %}>
+                                Expense
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="col-lg-3">
+                        <label class="form-label">Category</label>
+                        <select name="category" class="form-select">
+                            <option value="">All Categories</option>
+
+                            {% for category in categories %}
+                                <option value="{{ category }}"
+                                    {% if filters.category == category %}selected{% endif %}>
+                                    {{ category }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-lg-2">
+                        <label class="form-label">Sort By</label>
+                        <select name="sort" class="form-select">
+                            <option value="newest"
+                                {% if filters.sort == 'newest' %}selected{% endif %}>
+                                Newest
+                            </option>
+                            <option value="oldest"
+                                {% if filters.sort == 'oldest' %}selected{% endif %}>
+                                Oldest
+                            </option>
+                            <option value="highest"
+                                {% if filters.sort == 'highest' %}selected{% endif %}>
+                                Highest Amount
+                            </option>
+                            <option value="lowest"
+                                {% if filters.sort == 'lowest' %}selected{% endif %}>
+                                Lowest Amount
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="col-lg-1 d-flex align-items-end">
+                        <button type="submit"
+                                class="btn btn-success w-100">
+                            Go
+                        </button>
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+    <!-- Transactions Table -->
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-body">
+
+            <div class="d-flex justify-content-between mb-3">
+                <h5 class="fw-bold">Transaction History</h5>
+                <span class="text-muted">
+                    {{ transactions|length }} records
+                </span>
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Amount</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for item in transactions %}
+
+                        <tr>
+
+                            <td>
+                                <strong>
+                                    {{ item.description or 'No description' }}
+                                </strong>
+                            </td>
+
+                            <td>{{ item.category }}</td>
+
+                            <td>{{ item.transaction_date }}</td>
+
+                            <td>
+                                {% if item.type == 'income' %}
+                                    <span class="badge bg-success-subtle text-success">
+                                        Income
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-danger-subtle text-danger">
+                                        Expense
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td class="fw-bold {% if item.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                                {% if item.type == 'income' %}+{% else %}-{% endif %}${{ "%.2f"|format(item.amount) }}
+                            </td>
+
+                            <td class="text-end">
+
+                                <a href="{{ url_for('transaction_edit', transaction_id=item.id) }}"
+                                   class="btn btn-sm btn-outline-success">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+
+                                <form method="POST"
+                                      action="{{ url_for('transaction_delete', transaction_id=item.id) }}"
+                                      class="d-inline"
+                                      onsubmit="return confirm('Are you sure you want to delete this transaction?');">
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+
+                                </form>
+
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+                            <td colspan="6" class="text-center py-5">
+                                <h5>No Transactions Found</h5>
+                                <p class="text-muted">
+                                    Start by adding your first transaction.
+                                </p>
+
+                                <a href="{{ url_for('transaction_add') }}"
+                                   class="btn btn-success">
+                                    Add Transaction
+                                </a>
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,575 @@
+
+
+{% extends "base.html" %}
+
+{% block title %}Budget Management - Personal Expense Manager{% endblock %}
+
+{% block content %}
+
+<style>
+    .budget-page {
+        padding-bottom: 30px;
+    }
+
+    .budget-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 15px;
+        margin-bottom: 25px;
+    }
+
+    .budget-header h2 {
+        font-weight: 700;
+        margin-bottom: 5px;
+    }
+
+    .budget-summary {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 18px;
+        margin-bottom: 28px;
+    }
+
+    .budget-summary-card {
+        background: white;
+        border-radius: 12px;
+        padding: 22px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        border: 1px solid #eeeeee;
+    }
+
+    .budget-summary-card .summary-label {
+        color: #777;
+        font-size: 14px;
+        margin-bottom: 10px;
+    }
+
+    .budget-summary-card h3 {
+        font-size: 25px;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .budget-section {
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        margin-bottom: 24px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        border: 1px solid #eeeeee;
+    }
+
+    .budget-section h4 {
+        font-weight: 700;
+        margin-bottom: 20px;
+    }
+
+    .budget-progress-item {
+        margin-bottom: 24px;
+    }
+
+    .budget-progress-item:last-child {
+        margin-bottom: 0;
+    }
+
+    .budget-progress-heading {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 9px;
+        flex-wrap: wrap;
+    }
+
+    .budget-progress-heading strong {
+        font-weight: 600;
+    }
+
+    .budget-progress-track {
+        height: 10px;
+        background: #e9ecef;
+        border-radius: 20px;
+        overflow: hidden;
+    }
+
+    .budget-progress-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 20px;
+        background: #198754;
+        transition: width 0.3s ease;
+    }
+
+    .budget-progress-fill.warning {
+        background: #f0ad4e;
+    }
+
+    .budget-progress-fill.danger {
+        background: #dc3545;
+    }
+
+    .budget-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .budget-actions form {
+        margin: 0;
+    }
+
+    @media (max-width: 900px) {
+        .budget-summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 550px) {
+        .budget-summary {
+            grid-template-columns: 1fr;
+        }
+
+        .budget-section {
+            padding: 16px;
+        }
+    }
+</style>
+
+<div class="budget-page">
+
+    <!-- Page Header -->
+
+    <div class="budget-header">
+        <div>
+            <h2>Budget Management</h2>
+            <p class="text-muted mb-0">
+                Plan your monthly spending and track your budget.
+            </p>
+        </div>
+
+        <form method="GET" action="{{ url_for('budget') }}"
+              class="d-flex align-items-center gap-2">
+
+            <label for="monthFilter" class="form-label mb-0">
+                Month:
+            </label>
+
+            <input
+                type="month"
+                id="monthFilter"
+                name="month"
+                class="form-control"
+                value="{{ selected_month }}"
+                required
+            >
+
+            <button type="submit" class="btn btn-success">
+                View
+            </button>
+
+        </form>
+    </div>
+
+
+    <!-- Flash Messages -->
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+
+            <div class="alert alert-{{ category }} alert-dismissible fade show"
+                 role="alert">
+
+                {{ message }}
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="alert">
+                </button>
+
+            </div>
+
+        {% endfor %}
+    {% endwith %}
+
+
+    <!-- Budget Summary -->
+
+    <div class="budget-summary">
+
+        <div class="budget-summary-card">
+            <div class="summary-label">Total Budget</div>
+            <h3>${{ "%.2f"|format(total_budget) }}</h3>
+        </div>
+
+        <div class="budget-summary-card">
+            <div class="summary-label">Total Spent</div>
+            <h3>${{ "%.2f"|format(total_spent) }}</h3>
+        </div>
+
+        <div class="budget-summary-card">
+            <div class="summary-label">Remaining Budget</div>
+
+            {% if remaining_budget < 0 %}
+                <h3 class="text-danger">
+                    ${{ "%.2f"|format(remaining_budget) }}
+                </h3>
+            {% else %}
+                <h3 class="text-success">
+                    ${{ "%.2f"|format(remaining_budget) }}
+                </h3>
+            {% endif %}
+        </div>
+
+        <div class="budget-summary-card">
+            <div class="summary-label">Budget Usage</div>
+            <h3>{{ "%.1f"|format(usage_rate) }}%</h3>
+        </div>
+
+    </div>
+
+
+    <!-- Add / Edit Budget Form -->
+
+    <div class="budget-section">
+
+        <h4>
+            {% if edit_budget %}
+                Edit Budget
+            {% else %}
+                Add New Budget
+            {% endif %}
+        </h4>
+
+        <form
+            method="POST"
+            action="{% if edit_budget %}{{ url_for('budget_edit', budget_id=edit_budget.id) }}{% else %}{{ url_for('budget') }}{% endif %}"
+        >
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+
+                    <label for="budgetMonth" class="form-label">
+                        Budget Month
+                    </label>
+
+                    <input
+                        type="month"
+                        id="budgetMonth"
+                        name="month"
+                        class="form-control"
+                        value="{{ edit_budget.month if edit_budget else selected_month }}"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                    <label for="budgetCategory" class="form-label">
+                        Category
+                    </label>
+
+                    <select
+                        id="budgetCategory"
+                        name="category"
+                        class="form-select"
+                        required
+                    >
+
+                        <option value="">Select Category</option>
+
+                        {% for category in category_options %}
+
+                            <option
+                                value="{{ category }}"
+                                {% if edit_budget and edit_budget.category == category %}
+                                    selected
+                                {% endif %}
+                            >
+                                {{ category }}
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                    <label for="budgetAmount" class="form-label">
+                        Budget Amount ($)
+                    </label>
+
+                    <input
+                        type="number"
+                        id="budgetAmount"
+                        name="amount"
+                        class="form-control"
+                        min="0.01"
+                        step="0.01"
+                        placeholder="Enter budget amount"
+                        value="{{ edit_budget.amount if edit_budget else '' }}"
+                        required
+                    >
+
+                </div>
+
+            </div>
+
+
+            <div class="mt-4">
+
+                <button type="submit" class="btn btn-success">
+
+                    {% if edit_budget %}
+                        Save Changes
+                    {% else %}
+                        Add Budget
+                    {% endif %}
+
+                </button>
+
+                {% if edit_budget %}
+
+                    <a href="{{ url_for('budget', month=edit_budget.month) }}"
+                       class="btn btn-outline-secondary ms-2">
+
+                        Cancel
+
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+        </form>
+
+    </div>
+
+
+    <!-- Category Budget Progress -->
+
+    <div class="budget-section">
+
+        <h4>Category Budget Overview</h4>
+
+        {% if budgets %}
+
+            {% for item in budgets %}
+
+                {% set percentage = (
+                    item.actual_expense / item.budget_amount * 100
+                    if item.budget_amount > 0 else 0
+                ) %}
+
+                {% set progress_width = [percentage, 100]|min %}
+
+                <div class="budget-progress-item">
+
+                    <div class="budget-progress-heading">
+
+                        <div>
+                            <strong>{{ item.category }}</strong>
+
+                            <div class="text-muted small">
+                                ${{ "%.2f"|format(item.actual_expense) }}
+                                spent of
+                                ${{ "%.2f"|format(item.budget_amount) }}
+                            </div>
+                        </div>
+
+                        <div class="text-end">
+
+                            <strong>
+                                {{ "%.1f"|format(percentage) }}%
+                            </strong>
+
+                            <div class="text-muted small">
+                                {% if item.budget_amount - item.actual_expense >= 0 %}
+                                    ${{ "%.2f"|format(item.budget_amount - item.actual_expense) }}
+                                    remaining
+                                {% else %}
+                                    ${{ "%.2f"|format(item.actual_expense - item.budget_amount) }}
+                                    over budget
+                                {% endif %}
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="budget-progress-track">
+
+                        {% if percentage >= 100 %}
+
+                            <div class="budget-progress-fill danger">
+                                <span class="progress-value" hidden>{{ progress_width }}</span>
+                            </div>
+
+                        {% elif percentage >= 80 %}
+
+                            <div class="budget-progress-fill warning">
+                                <span class="progress-value" hidden>{{ progress_width }}</span>
+                            </div>
+
+                        {% else %}
+
+                            <div class="budget-progress-fill">
+                                <span class="progress-value" hidden>{{ progress_width }}</span>
+                            </div>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <div class="text-center py-5">
+
+                <h5>No Budgets Yet</h5>
+
+                <p class="text-muted">
+                    Add your first category budget to start tracking your spending.
+                </p>
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- Budget Records Table -->
+
+    <div class="budget-section">
+
+        <h4>Budget Records</h4>
+
+        {% if budgets %}
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Budget Amount</th>
+                            <th>Actual Spending</th>
+                            <th>Remaining</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for item in budgets %}
+
+                            {% set remaining = item.budget_amount - item.actual_expense %}
+
+                            <tr>
+
+                                <td>
+                                    <strong>{{ item.category }}</strong>
+                                </td>
+
+                                <td>
+                                    ${{ "%.2f"|format(item.budget_amount) }}
+                                </td>
+
+                                <td>
+                                    ${{ "%.2f"|format(item.actual_expense) }}
+                                </td>
+
+                                <td>
+                                    {% if remaining < 0 %}
+                                        <span class="text-danger">
+                                            ${{ "%.2f"|format(remaining) }}
+                                        </span>
+                                    {% else %}
+                                        <span class="text-success">
+                                            ${{ "%.2f"|format(remaining) }}
+                                        </span>
+                                    {% endif %}
+                                </td>
+
+                                <td>
+
+                                    <div class="budget-actions">
+
+                                        <a
+                                            href="{{ url_for('budget_edit', budget_id=item.id) }}"
+                                            class="btn btn-sm btn-outline-primary"
+                                        >
+                                            Edit
+                                        </a>
+
+                                        <form
+                                            method="POST"
+                                            action="{{ url_for('budget_delete', budget_id=item.id) }}"
+                                            onsubmit="return confirm('Are you sure you want to delete this budget?');"
+                                        >
+
+                                            <button
+                                                type="submit"
+                                                class="btn btn-sm btn-outline-danger"
+                                            >
+                                                Delete
+                                            </button>
+
+                                        </form>
+
+                                    </div>
+
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <p class="text-muted text-center py-3">
+                No budget records available for this month.
+            </p>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+
+<!-- Progress Bar Script -->
+
+<script>
+    document.querySelectorAll(".budget-progress-fill").forEach(function(bar) {
+
+        const valueElement = bar.querySelector(".progress-value");
+
+        if (valueElement) {
+            const progress = parseFloat(valueElement.textContent) || 0;
+
+            bar.style.width = Math.min(progress, 100) + "%";
+        }
+
+    });
+</script>
+
+{% endblock %}
