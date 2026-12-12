@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}AI Insights | Expense Manager{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <h2>AI Spending Insights</h2>
+    <p>Understand your spending habits and receive practical suggestions based on your records.</p>
+</div>
+
+<div class="content-card mb-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <div class="placeholder-icon mb-0"><i class="bi bi-stars"></i></div>
+                <h5 class="mb-0">Personal Financial Analysis</h5>
+            </div>
+            <p class="placeholder-text mb-0">
+                Generate an analysis of this month's income, expenses, spending categories,
+                recent trends, and budget usage.
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('insights') }}">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-magic me-2"></i>Generate Insights
+            </button>
+        </form>
+    </div>
+    <div class="small text-muted mt-3">
+        Your analysis uses the financial records associated with your account.
+        If DeepSeek is not configured or temporarily unavailable, the app uses local analysis.
+    </div>
+</div>
+
+{% if analysis %}
+<div class="content-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h5 class="mb-0"><i class="bi bi-clipboard-data me-2"></i>Analysis Report</h5>
+        {% if analysis_source == "deepseek" %}
+            <span class="badge bg-success">DeepSeek AI</span>
+        {% else %}
+            <span class="badge bg-secondary">Local Analysis</span>
+        {% endif %}
+    </div>
+    {% if analysis_message %}
+    <div class="alert alert-info py-2">{{ analysis_message }}</div>
+    {% endif %}
+    <div class="insights-report">{{ analysis }}</div>
+    <div class="small text-muted mt-3">
+        This report is for general information and is based on the data entered in the app.
+        It may not reflect your complete financial situation.
+    </div>
+</div>
+{% else %}
+<div class="content-card">
+    <div class="text-center py-4">
+        <div class="placeholder-icon mx-auto"><i class="bi bi-graph-up-arrow"></i></div>
+        <h5>Ready to analyze your finances?</h5>
+        <p class="placeholder-text">
+            Select “Generate Insights” to create your first report.
+            Add transactions and monthly budgets for a more meaningful analysis.
+        </p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
